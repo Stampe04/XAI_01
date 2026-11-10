@@ -12,6 +12,8 @@ The data are cross-sectional and balanced for analysis. A score is about **repor
 
 ## Repository guide
 
+The [Project 2 investigation](project2/README.md) adapts both models to the full three-class `Diabetes_012` dataset, with shared Hydra configuration, matched splits, and separate outputs. Its notebook runs baseline, mild-weighting, and full-weighting experiments and visualizes saved results without retraining.
+
 | Path | Contents |
 | --- | --- |
 | [`data/`](data/README.md) | Where the local BRFSS CSV files go; the data files are ignored by Git. |

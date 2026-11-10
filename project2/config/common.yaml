@@ -1,0 +1,15 @@
+# Shared reference settings; paths resolve relative to project2/.
+seed: 42
+n_jobs: 4
+check: false  # Set check=true to validate data/splits without training.
+data:
+  path: ../data/project2/diabetes_012_health_indicators_BRFSS2015.csv
+  target: Diabetes_012
+  classes: [0, 1, 2]
+  test_size: 0.2
+  validation_size: 0.15  # Fraction of the remaining 80%: 12% of all rows.
+imbalance:
+  class_weight: null
+  sampling: none
+tuning:
+  enabled: false
