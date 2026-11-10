@@ -1,0 +1,31 @@
+defaults:
+  - /common
+  - _self_
+  - override hydra/job_logging: disabled
+
+hydra:
+  searchpath:
+    - pkg://project2.config
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false
+
+model:
+  objective: multi:softprob
+  num_class: 3
+  eval_metric: mlogloss
+  tree_method: hist
+  enable_categorical: false
+  n_estimators: 300
+  max_depth: 4
+  learning_rate: 0.05
+  subsample: 0.8
+  colsample_bytree: 0.8
+early_stopping:
+  enabled: true
+  rounds: 30
+  max_estimators: 800
+output:
+  dir: xgboost/artifacts

@@ -1,0 +1,24 @@
+defaults:
+  - /common
+  - _self_
+  - override hydra/job_logging: disabled
+
+hydra:
+  searchpath:
+    - pkg://project2.config
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false
+
+model:
+  hidden_size: 8
+training:
+  epochs: 100
+  batch_size: 256
+  learning_rate: 0.001
+  weight_decay: 0.0
+  early_stopping: false
+output:
+  dir: neuralnetwork/artifacts
