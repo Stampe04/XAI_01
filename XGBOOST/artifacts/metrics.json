@@ -1,0 +1,60 @@
+{
+  "accuracy": 0.7499115920503572,
+  "roc_auc": 0.829763066943883,
+  "confusion_matrix": [
+    [
+      4972,
+      2098
+    ],
+    [
+      1438,
+      5631
+    ]
+  ],
+  "test_class_counts": {
+    "0": 7070,
+    "1": 7069
+  },
+  "seed": 42,
+  "train_rows": 56553,
+  "test_rows": 14139,
+  "feature_names": [
+    "HighBP",
+    "HighChol",
+    "CholCheck",
+    "BMI",
+    "Smoker",
+    "Stroke",
+    "HeartDiseaseorAttack",
+    "PhysActivity",
+    "Fruits",
+    "Veggies",
+    "HvyAlcoholConsump",
+    "AnyHealthcare",
+    "NoDocbcCost",
+    "GenHlth",
+    "MentHlth",
+    "PhysHlth",
+    "DiffWalk",
+    "Sex",
+    "Age",
+    "Education",
+    "Income"
+  ],
+  "tuning_method": "optuna",
+  "best_parameters": {
+    "n_estimators": 233,
+    "max_depth": 5,
+    "learning_rate": 0.05356955770883023,
+    "subsample": 0.7104166907776391,
+    "colsample_bytree": 0.8306515212378364,
+    "min_child_weight": 6,
+    "reg_lambda": 2.740738016794169,
+    "gamma": 2.2130061320164223
+  },
+  "best_cv_score": 0.8310644110773614,
+  "early_stopping_enabled": true,
+  "early_stopping_max_estimators": 233,
+  "selected_estimators": 85,
+  "early_stopping_validation_score": 0.8345654958260336
+}
