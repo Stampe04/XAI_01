@@ -1,0 +1,22 @@
+defaults:
+  - common
+  - _self_
+  - override hydra/job_logging: disabled
+batch: null
+concepts: [HighBP, Sex]
+representation_fit_rows: 8000
+validation_rows: 4000
+evaluation_rows: 4000
+probe_samples_per_group: 400
+null_repeats: 200
+stability_repeats: 10
+nmf_components: [2, 4]
+nmf_stability_repeats: 5
+output:
+  dir: xgboost_concept_outputs
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false

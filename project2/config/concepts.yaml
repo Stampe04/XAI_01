@@ -1,0 +1,21 @@
+defaults:
+  - common
+  - _self_
+  - override hydra/job_logging: disabled
+
+batch: null  # Latest completed full-weighting neural-network run.
+concepts: [HighBP, Sex]  # Binary recorded attributes, not diagnosis labels.
+probe_samples_per_group: 400
+evaluation_rows: 4000
+null_repeats: 200
+stability_repeats: 10
+nmf_fit_rows: 8000
+nmf_components: [2, 4]
+output:
+  dir: concept_outputs
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false
