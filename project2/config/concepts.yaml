@@ -12,7 +12,7 @@ stability_repeats: 10
 nmf_fit_rows: 8000
 nmf_components: [2, 4]
 output:
-  dir: concept_outputs
+  dir: concepts/outputs/neural_network/runs
 hydra:
   run:
     dir: .

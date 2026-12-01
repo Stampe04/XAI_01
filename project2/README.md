@@ -1,66 +1,60 @@
-# Project 2: three-class diabetes reference setup
+## Project 2: Explainable AI for three-class diabetes status
 
-This extends the Project 1 XGBoost and neural-network approaches to the full BRFSS dataset in `../data/project2/diabetes_012_health_indicators_BRFSS2015.csv`. The target is `Diabetes_012` (0: no diabetes, 1: prediabetes, 2: diabetes), with the same 21 survey input features. This is reported survey status, not future disease risk.
+Project 2 compares an eight-unit neural network and XGBoost on the 2015 BRFSS health indicators dataset. It asks how class weighting changes three-class performance and what model representations and explanations reveal about recorded attributes. The target is reported status (`Diabetes_012`: no diabetes, prediabetes, diabetes), not future risk.
 
-## Layout and configuration
 
-- `config/common.yaml`: shared dataset, class order, seed, splits, and deferred imbalance/tuning settings.
-- `common.py`: shared configuration loading, data validation, splitting, metrics, and output saving.
-- `neuralnetwork/model.py`: reusable PyTorch model definition.
-- `neuralnetwork/train.py`, `neuralnetwork/config/config.yaml`: NN entry point and model/training settings.
-- `xgboost/train.py`, `xgboost/config/config.yaml`: tree entry point and model/training settings.
+## Project layout
 
-Both entry points use Hydra, as in Project 1. Each model's `config/config.yaml` loads `common.yaml` through Hydra's defaults list and shared `pkg://project2.config` search path, then applies model settings and command-line `key=value` overrides. Project 2 has no direct OmegaConf imports or API calls: Hydra handles composition and conversion, and constructs XGBoost through `hydra.utils.instantiate`. The resolved configuration is written as YAML using PyYAML, already included with Hydra. Hydra itself still depends on OmegaConf internally; removing that dependency would mean replacing Hydra too. All dataset/output paths are relative to `project2/`, independently of the current directory. Run the module commands below from the `XAI_01` root, using the existing Python environment and dependencies. No additional dependencies are needed.
+- `common.py`, `config/`: shared data checks, stratified splits, metrics, and Hydra settings.
+- `neuralnetwork/`, `xgboost/`: model definitions and training entry points.
+- `evaluation/`: class weighting, subgroup errors, and the paired SHAP/LIME analysis.
+- `latent_space/`: input and hidden-layer visualizations with t-SNE, PCA, and UMAP.
+- `concepts/`: a combined notebook covering neural-network and XGBoost concept analyses, SHAP comparisons, and the TCAV feasibility review; reusable analysis code and plotting helpers live beside it.
+- `evaluation/outputs/`, `latent_space/outputs/`, `concepts/outputs/`: local generated results; ignored by Git.
 
-Hydra keeps the current working directory unchanged. Automatic per-run metadata directories and job log files are disabled, so validation-only runs write no artifacts. Training still saves the resolved configuration alongside model outputs. Use Hydra's `--config-path`/`--config-name` options for alternative configurations.
+## Data and matched model setup
 
-## Matched reference protocol
+Place `diabetes_012_health_indicators_BRFSS2015.csv` at `../data/project2/` relative to this folder. The dataset contains 253,680 records and 21 input features. Both models use seed 42 and the same stratified split: approximately 68% train, 12% validation, and 20% test. Class weighting is computed from training rows only. Resampling and hyperparameter tuning are disabled in the reference setup.
 
-Both models use seed 42 and identical stratified partitions: 20% test, then 15% of the remaining rows for validation, giving approximately 68% training, 12% validation, and 20% test. Neither model trains on validation or test rows. Splitting and feature order are shared code, rather than duplicated notebook logic. The training configuration and dataset hash are recorded alongside the exact row indices when training is run.
+The neural network uses an eight-unit ReLU layer, training-only standardization, Adam, and 100 epochs. XGBoost uses depth-four histogram trees and validation early stopping. Each run saves its resolved configuration, data fingerprint, row indices, metrics, and holdout predictions alongside its model artifacts.
 
-The NN retains Project 1's eight-unit ReLU hidden layer, StandardScaler, Adam learning rate 0.001, batch size 256, and 100 epochs. The output becomes three logits and the loss becomes unweighted cross-entropy. Scaling is fitted only on training rows and saved for inference. Validation loss is logged; early stopping is disabled, matching the earlier fixed-epoch NN approach.
+## Run from the `XAI_01` directory
 
-XGBoost retains the previous baseline depth 4, learning rate 0.05, histogram trees, and 0.8 row/column sampling. It uses `multi:softprob`, three classes, and multiclass log loss. The previous 800-round early-stopping limit and patience 30 are retained. If early stopping is disabled, the configured 300 trees are used.
-
-**Intentional differences from Project 1:** both models reserve the same explicit validation rows; XGBoost does not refit on those rows after early stopping. Hyperparameter tuning is disabled for the initial reference setup. This establishes a matched data protocol without claiming identical model optimization. The models are freshly initialized on each invocation; no existing Project 1 or Project 2 checkpoint is silently reused.
-
-Class weighting defaults to disabled. Set `imbalance.class_weight=mild` for inverse-square-root frequency weights or `imbalance.class_weight=balanced` for inverse-frequency weights. Weights use training counts only, normalized to mean sample weight one, and are saved in `metrics.json`. XGBoost uses per-record weights; the NN uses weighted cross-entropy. Validation loss and test metrics remain unweighted. Resampling and tuning are still deferred and raise an explanatory error if enabled. The label is not merged into a binary target.
-
-## Class imbalance notebook
-
-Open [Class imbalance investigation.ipynb](Class%20imbalance%20investigation.ipynb) with the existing XAI_01 environment. Its first cell selects either/both models and the baseline, mild-weighting, and full-weighting setups. It previews by default; set `RUN_TRAINING = True` to train. The notebook helper `investigation.py` launches Hydra jobs sequentially, checks matching dataset/split manifests, saves logs and separate timestamped model outputs, and writes a combined comparison table under `investigation_outputs/`. Every launch uses fresh output folders, preserving previous experiments. Select a completed run in the notebook to inspect its class weights, confusion matrix, and class report.
-
-## Validate without training
-
-The notebook also includes a **Visual inspection of saved results** section. Run that section directly to inspect the latest complete six-run batch without rerunning training. `visualizations.py` verifies matching saved labels/splits and generates performance plots against an always-majority reference, prediction distributions, normalized confusion matrices, per-class precision/recall, and prediabetes precision–recall curves. Figures are saved as PNG/SVG under the selected batch's `figures/` folder, alongside `diagnostic_summary.csv`. Set `BATCH` in that cell to inspect an older or partial batch.
+Use the existing `uv` environment and run validation without fitting:
 
 ```powershell
 uv run python -m project2.neuralnetwork.train check=true
 uv run python -m project2.xgboost.train check=true
 ```
 
-These read and validate the data and print matching split manifests without writing artifacts or fitting models.
-
-To inspect the fully composed configuration without loading the dataset, use `--cfg job --resolve`. Hydra also supports `--multirun`; give each training job a distinct `output.dir` to preserve its artifacts, since the default model output directory is shared across runs.
-
-## Train later
-
-Training has not been run as part of setup. When agreed:
+Train fresh models when the local artifacts are missing:
 
 ```powershell
 uv run python -m project2.neuralnetwork.train
 uv run python -m project2.xgboost.train
 ```
 
-Example overrides (apply shared split overrides identically to both models):
+## Work through the notebooks
+
+Open the notebooks with the `XAI_01` Python environment and run their cells from the top. Each starts with the question, required inputs, and the order of the analysis. Figures are generated in their corresponding sections.
+
+| Notebook | What to follow | Default inputs |
+| --- | --- | --- |
+| [Class imbalance](evaluation/class_imbalance.ipynb) | Training weights, holdout metrics, six-panel confusion matrices, and the full-weighting model pair | Latest complete experiment. Set `RUN_TRAINING = True` to fit a new batch. |
+| [Subgroup error analysis](evaluation/error_analysis.ipynb) | Holdout alignment, subgroup masks, and false-negative and false-positive rates | Saved full-weighting predictions for both models |
+| [SHAP and LIME](evaluation/shap_lime.ipynb) | Local fidelity, global and local explanations, feature deletion, and survey-edit sensitivity | Saved mild-weighting attributions. Set `RUN_ATTRIBUTIONS = True` to compute them. |
+| [Latent space](latent_space/visualizations.ipynb) | Stratified sampling, hidden activations, PCA coefficients, t-SNE, and UMAP | Saved full-weighting neural network |
+| [Concept explanations](concepts/concept_explanations.ipynb) | Probes, neural-network TCAV, group SHAP differences, NMF, and a tree sensitivity diagnostic | Saved full-weighting concept results and saved diagnostic |
+
+The concept analyses can also run from the command line.
 
 ```powershell
-uv run python -m project2.neuralnetwork.train training.epochs=100 output.dir=neuralnetwork/artifacts/reference
-uv run python -m project2.xgboost.train early_stopping.enabled=false model.n_estimators=300 output.dir=xgboost/artifacts/reference
+uv run python -m project2.concepts.neural_network
+uv run python -m project2.concepts.xgboost
 ```
 
-Model artifacts are isolated in each model's `artifacts/` directory and ignored by Git. Runs overwrite files in their configured output directory; choose a distinct `output.dir` for experiments to preserve earlier results.
+These use the shared `config/concepts.yaml` and `config/xgboost_concepts.yaml` settings. The XGBoost TCAV feasibility diagnostic is a separate function in `project2.concepts.xgboost`; it checks tree-output sensitivity and does not compute XGBoost TCAV scores.
 
-Both save resolved `run_config.yaml`, `data_manifest.json`, `split_indices.csv`, `metrics.json`, and `holdout_predictions.csv`. Predictions contain original zero-based CSV data-row indices, labels, all three probabilities, and the argmax prediction. Metrics include accuracy, balanced accuracy, macro F1, multiclass log loss, macro one-vs-rest ROC-AUC, confusion matrix in [0, 1, 2] order, and per-class precision/recall/F1. The NN also saves its checkpoint, scaler, and training-loss history; XGBoost saves its fitted model and selected boosting rounds.
+## Interpretation limits
 
-Original Project 1 source and outputs remain separate. Explanation notebooks are not included in this setup.
+The classes are strongly imbalanced: prediabetes is rare. Class weighting can increase its recall while producing many false positives, so accuracy, macro F1, balanced accuracy, precision, and recall should be read together. The saved concept and projection analyses are exploratory: recoverability, SHAP patterns, TCAV sensitivity, and low-dimensional clusters do not establish medical concepts, causality, fairness, or clinical validity. Current conclusions use one principal split and previously inspected test data; stronger claims need repeated fits and a fresh evaluation set.

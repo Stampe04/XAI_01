@@ -10,7 +10,9 @@ analysis_outputs/*
 !analysis_outputs/README.md
 project2/neuralnetwork/artifacts/
 project2/xgboost/artifacts/
-project2/investigation_outputs/
+project2/evaluation/outputs/
+project2/latent_space/outputs/
+project2/concepts/outputs/
 data/project2/*.csv
 data/diabetes-health-indicators-dataset.zip/diabetes_binary_5050split_health_indicators_BRFSS2015.csv
 data/diabetes-health-indicators-dataset.zip/diabetes_binary_health_indicators_BRFSS2015.csv

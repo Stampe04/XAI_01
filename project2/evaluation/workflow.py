@@ -8,28 +8,27 @@ from uuid import uuid4
 
 import pandas as pd
 
-from project2.common import ROOT
+from project2.common import ROOT, WEIGHTING_BY_SETUP
 
-SETUPS = {'baseline': None, 'mild_weighting': 'mild', 'full_weighting': 'balanced'}
-MODELS = ('neuralnetwork', 'xgboost')
+RUN_MODELS = ('neuralnetwork', 'xgboost')
 
 
-def run_investigation(models=MODELS, setups=tuple(SETUPS), run=False, overrides=None):
+def run_investigation(models=RUN_MODELS, setups=tuple(WEIGHTING_BY_SETUP), run=False, overrides=None):
     """Preview by default; run=True trains selected jobs sequentially, saving logs.
 
     Optional overrides map each model name to a list of Hydra key=value strings.
     Each invocation uses new output paths; earlier experiments are preserved.
     """
     models, setups = tuple(models), tuple(setups)
-    if not models or not setups or set(models) - set(MODELS) or set(setups) - set(SETUPS):
-        raise ValueError(f'Choose models from {MODELS} and setups from {tuple(SETUPS)}.')
+    if not models or not setups or set(models) - set(RUN_MODELS) or set(setups) - set(WEIGHTING_BY_SETUP):
+        raise ValueError(f'Choose models from {RUN_MODELS} and setups from {tuple(WEIGHTING_BY_SETUP)}.')
     overrides = overrides or {}
     # These define the matched comparison and must not vary by model/setup.
     reserved = ('data.', 'seed=', 'imbalance.', 'output.', 'check=')
     if any(item.lstrip('+~').startswith(reserved) for values in overrides.values() for item in values):
         raise ValueError('Overrides may change model/training settings, not data, splits, seed, weights, or outputs.')
     batch = datetime.now().strftime('%Y%m%d_%H%M%S') + '_' + uuid4().hex[:8]
-    summary_dir = ROOT / 'investigation_outputs' / batch
+    summary_dir = ROOT / 'evaluation/outputs/investigations' / batch
     rows = []
     reference = None
     for model in models:
@@ -40,7 +39,7 @@ def run_investigation(models=MODELS, setups=tuple(SETUPS), run=False, overrides=
             if not run:
                 continue
             out.mkdir(parents=True, exist_ok=False)
-            mode = SETUPS[setup] or 'null'
+            mode = WEIGHTING_BY_SETUP[setup] or 'null'
             command = [sys.executable, '-m', f'project2.{model}.train',
                        *overrides.get(model, []), f'imbalance.class_weight={mode}',
                        f'output.dir={out.relative_to(ROOT).as_posix()}']
@@ -73,3 +72,54 @@ def run_investigation(models=MODELS, setups=tuple(SETUPS), run=False, overrides=
     else:
         print('Preview only. Set RUN_TRAINING = True in the first cell to train.')
     return result
+
+
+CLASS_NAMES = ['No diabetes', 'Prediabetes', 'Diabetes']
+CLASS_COLORS = ['#2878B5', '#8E5AA9', '#D64B4B']
+SETUPS = ['baseline', 'mild_weighting', 'full_weighting']
+SETUP_NAMES = {'baseline': 'Baseline', 'mild_weighting': 'Mild weighting',
+               'full_weighting': 'Full weighting'}
+MODELS = ['neuralnetwork', 'xgboost']
+MODEL_NAMES = {'neuralnetwork': 'Neural network', 'xgboost': 'XGBoost'}
+
+
+def load_saved_results(batch=None):
+    """Load an explicit batch, or the latest batch with six completed runs."""
+    base = ROOT / 'evaluation/outputs/investigations'
+    if batch is None:
+        candidates = sorted(base.glob('*/comparison.csv'), reverse=True)
+        for path in candidates:
+            table = pd.read_csv(path)
+            completed = table.loc[table.status == 'completed']
+            if set(zip(completed.model, completed.setup)) == {(m, s) for m in MODELS for s in SETUPS}:
+                break
+        else:
+            raise FileNotFoundError('No complete six-run batch found. Supply batch=<batch folder name> for a partial batch.')
+    else:
+        path = base / batch / 'comparison.csv'
+        table = pd.read_csv(path)
+        completed = table.loc[table.status == 'completed']
+    if completed.empty:
+        raise ValueError('Selected batch has no completed runs.')
+    runs = []
+    reference = None
+    for row in completed.itertuples():
+        out = Path(row.output_dir)
+        # Local paths may change if the repository is moved.
+        if not out.exists():
+            out = ROOT / row.model / 'artifacts/class_imbalance' / path.parent.name / row.setup
+        manifest = json.loads((out / 'data_manifest.json').read_text())
+        pred = pd.read_csv(out / 'holdout_predictions.csv').sort_values('row_index').reset_index(drop=True)
+        if reference is None:
+            reference = (manifest, pred[['row_index', 'label']])
+        elif manifest != reference[0] or not pred[['row_index', 'label']].equals(reference[1]):
+            raise ValueError('Dataset/splits/labels differ across runs; cannot compare them as matched experiments.')
+        metrics = json.loads((out / 'metrics.json').read_text())
+        runs.append({
+            'model': row.model,
+            'setup': row.setup,
+            'metrics': metrics,
+            'predictions': pred,
+            'manifest': manifest,
+        })
+    return path.parent, runs

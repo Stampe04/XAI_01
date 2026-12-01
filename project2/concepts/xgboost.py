@@ -1,7 +1,7 @@
 """Concept probes, SHAP-group comparisons and NMF for a frozen XGBoost model.
 
-These are explanation-space adaptations. No leaf encoding, TCAV, surrogate, or
-diagnosis-model training is performed. SHAP units are class margins, not probabilities.
+These are explanation-space adaptations. No leaf encoding, TCAV score, surrogate, or
+diagnosis-model training is performed. A finite-difference feasibility diagnostic is available separately. SHAP units are class margins, not probabilities.
 """
 from datetime import datetime
 import hashlib
@@ -21,8 +21,8 @@ from threadpoolctl import threadpool_limits
 import xgboost as xgb
 import yaml
 
-from project2.common import ROOT, resolve_path
-from project2.concepts import METHODS, balanced_indices, direction, sample_rows
+from project2.common import ROOT, WEIGHTING_BY_SETUP, resolve_path
+from project2.concepts.neural_network import METHODS, balanced_indices, direction, sample_rows
 
 
 def split_signs(values):
@@ -50,18 +50,18 @@ def contribution_arrays(model, X):
     return contributions[:, :, :-1], contributions[:, :, -1], margins, probabilities, error, end
 
 
-def load_tree_run(cfg):
+def load_tree_run(cfg, setup='full_weighting'):
     base = ROOT/'xgboost/artifacts/class_imbalance'
     if cfg.batch is None:
-        markers = sorted(base.glob('*/full_weighting/completed.json'))
+        markers = sorted(base.glob(f'*/{setup}/completed.json'))
         if not markers:
-            raise FileNotFoundError('No completed full-weighting XGBoost run.')
+            raise FileNotFoundError(f'No completed {setup} XGBoost run.')
         run = markers[-1].parent
     else:
-        run = base/cfg.batch/'full_weighting'
+        run = base/cfg.batch/setup
     saved = yaml.safe_load((run/'run_config.yaml').read_text())
-    if saved['imbalance']['class_weight'] != 'balanced':
-        raise ValueError('Expected the full-weighting model.')
+    if saved['imbalance']['class_weight'] != WEIGHTING_BY_SETUP[setup]:
+        raise ValueError(f'Unexpected class weighting in {run}.')
     manifest = json.loads((run/'data_manifest.json').read_text())
     data = resolve_path(saved['data']['path'])
     if hashlib.sha256(data.read_bytes()).hexdigest() != manifest['dataset_sha256']:
@@ -246,7 +246,66 @@ def _investigate(cfg):
     return out
 
 
-@hydra.main(version_base=None, config_path='config', config_name='xgboost_concepts')
+# Tree-specific TCAV feasibility diagnostic; this is not a TCAV score.
+def structural_diagnostic(seed=42, count=256):
+    markers = sorted((ROOT/'xgboost/artifacts/class_imbalance').glob('*/full_weighting/completed.json'))
+    if not markers:
+        raise FileNotFoundError('No full-weighting XGBoost run.')
+    run = markers[-1].parent
+    manifest = json.loads((run/'data_manifest.json').read_text())
+    path = ROOT/'../data/project2/diabetes_012_health_indicators_BRFSS2015.csv'
+    if hashlib.sha256(path.read_bytes()).hexdigest() != manifest['dataset_sha256']:
+        raise ValueError('Dataset fingerprint differs from training.')
+    frame = pd.read_csv(path)
+    splits = pd.read_csv(run/'split_indices.csv')
+    validation = splits.loc[splits.split == 'validation', 'row_index'].to_numpy()
+    rows = np.random.default_rng(seed).choice(validation, count, replace=False)
+    X = frame.iloc[rows][manifest['feature_names']].astype(float)
+    model = joblib.load(run/'xgboost_model.joblib')
+    booster = model.get_booster()
+    best = booster.attr('best_iteration')
+    end = int(best)+1 if best is not None else booster.num_boosted_rounds()
+    def margin(values):
+        return booster.predict(xgb.DMatrix(values), output_margin=True, strict_shape=True,
+                               iteration_range=(0, end))
+    records = []
+    for offset in (0., .25):
+        center = X.copy()
+        center['BMI'] += offset
+        for step in (.001, .01, .1, 1., 5.):
+            plus, minus = center.copy(), center.copy()
+            plus['BMI'] += step
+            minus['BMI'] -= step
+            jump = np.linalg.norm(margin(plus)-margin(minus), axis=1)
+            quotient = jump/(2*step)
+            records.append({'bmi_center_offset': offset, 'bmi_step': step, 'records': count,
+                            'fraction_with_margin_change': float((jump > 1e-7).mean()),
+                            'mean_margin_jump_norm': float(jump.mean()),
+                            'mean_central_quotient_norm': float(quotient.mean()),
+                            'median_central_quotient_norm': float(np.median(quotient))})
+    out = ROOT/'concepts/outputs/tcav_review/runs'/run.parent.name/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+    out.mkdir(parents=True, exist_ok=False)
+    table = pd.DataFrame(records)
+    table.to_csv(out/'finite_difference_diagnostic.csv', index=False)
+    pd.DataFrame({'row_index': rows}).to_csv(out/'validation_rows.csv', index=False)
+    metadata = {'model_run': str(run.relative_to(ROOT)), 'model_sha256': hashlib.sha256((run/'xgboost_model.joblib').read_bytes()).hexdigest(),
+                'dataset_sha256': manifest['dataset_sha256'], 'split': 'validation', 'n': count, 'seed': seed,
+                'feature': 'BMI', 'offsets': [0., .25], 'steps': [.001,.01,.1,1.,5.],
+                'boosting_rounds': end, 'source_bmi_values_are_integers': bool(np.allclose(X.BMI % 1, 0)),
+                'purpose': 'Numerical structure only; fractional/shifted inputs are not validated patient interventions',
+                'new_tcav_method': False, 'surrogate_trained': False}
+    (out/'metadata.json').write_text(json.dumps(metadata, indent=2))
+    return out, table
+
+
+def load_diagnostic():
+    paths = sorted((ROOT/'concepts/outputs/tcav_review/runs').glob('*/*/finite_difference_diagnostic.csv'))
+    if not paths:
+        raise FileNotFoundError('No structural diagnostic. Set RUN_DIAGNOSTIC=True once.')
+    return paths[-1].parent, pd.read_csv(paths[-1])
+
+
+@hydra.main(version_base=None, config_path='../config', config_name='xgboost_concepts')
 def main(cfg):
     investigate_xgboost(cfg)
 

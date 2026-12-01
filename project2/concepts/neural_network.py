@@ -23,7 +23,7 @@ from sklearn.svm import LinearSVC
 import torch
 import yaml
 
-from project2.common import ROOT, resolve_path
+from project2.common import ROOT, WEIGHTING_BY_SETUP, resolve_path
 from project2.neuralnetwork.model import DiabetesNN
 
 METHODS = ['mean_difference', 'logistic', 'linear_svm', 'pca', 'pc_difference_heuristic']
@@ -90,18 +90,18 @@ def fdr_bh(values):
     return result
 
 
-def load_run(cfg):
+def load_run(cfg, setup='full_weighting'):
     base = ROOT / 'neuralnetwork/artifacts/class_imbalance'
     if cfg.batch is None:
-        markers = sorted(base.glob('*/full_weighting/completed.json'))
+        markers = sorted(base.glob(f'*/{setup}/completed.json'))
         if not markers:
-            raise FileNotFoundError('Train a full-weighting NN first.')
+            raise FileNotFoundError(f'No completed {setup} neural-network run.')
         run = markers[-1].parent
     else:
-        run = base / cfg.batch / 'full_weighting'
+        run = base / cfg.batch / setup
     saved = yaml.safe_load((run / 'run_config.yaml').read_text())
-    if saved['imbalance']['class_weight'] != 'balanced':
-        raise ValueError('Expected the full-weighting model.')
+    if saved['imbalance']['class_weight'] != WEIGHTING_BY_SETUP[setup]:
+        raise ValueError(f'Unexpected class weighting in {run}.')
     manifest = json.loads((run / 'data_manifest.json').read_text())
     path = resolve_path(saved['data']['path'])
     if hashlib.sha256(path.read_bytes()).hexdigest() != manifest['dataset_sha256']:
@@ -309,7 +309,7 @@ def investigate(cfg):
     return out
 
 
-@hydra.main(version_base=None, config_path='config', config_name='concepts')
+@hydra.main(version_base=None, config_path='../config', config_name='concepts')
 def main(cfg):
     investigate(cfg)
 

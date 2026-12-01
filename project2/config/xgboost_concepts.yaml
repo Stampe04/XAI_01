@@ -13,7 +13,7 @@ stability_repeats: 10
 nmf_components: [2, 4]
 nmf_stability_repeats: 5
 output:
-  dir: xgboost_concept_outputs
+  dir: concepts/outputs/xgboost/runs
 hydra:
   run:
     dir: .
