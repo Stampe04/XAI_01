@@ -5,12 +5,12 @@ from pathlib import Path
 import pandas as pd
 
 from project2.common import ROOT
+from project2.plot_colors import CLASS_COLORS
 
 
 CLASS_NAMES = ['No diabetes', 'Prediabetes', 'Diabetes']
-CLASS_COLORS = ['#2878B5', '#8E5AA9', '#D64B4B']
 CONCEPT_DISPLAY = {'HighBP': 'High blood pressure', 'Sex': 'Recorded sex'}
-CONCEPT_COLORS = {'HighBP': '#356F78', 'Sex': '#80664F'}
+CONCEPT_COLORS = {'HighBP': '#087F83', 'Sex': '#76539C'}
 CONCEPT_VALUE_LABELS = {
     'HighBP': {0: 'No high blood pressure', 1: 'High blood pressure'},
     'Sex': {0: 'Female', 1: 'Male'},

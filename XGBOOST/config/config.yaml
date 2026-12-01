@@ -36,11 +36,11 @@ tuning:
   # Integer bounds include both endpoints; float bounds define continuous ranges.
   # Both randomized search and Optuna sample from this one shared space.
   search_space:
-    n_estimators: {distribution: int, low: 200, high: 400}
-    max_depth: {distribution: int, low: 2, high: 8}
+    n_estimators: {distribution: int, low: 100, high: 400}
+    max_depth: {distribution: int, low: 2, high: 10}
     learning_rate: {distribution: loguniform, low: 0.01, high: 0.2}
-    subsample: {distribution: uniform, low: 0.6, high: 1.0}
-    colsample_bytree: {distribution: uniform, low: 0.6, high: 1.0}
+    subsample: {distribution: uniform, low: 0.4, high: 1.0}
+    colsample_bytree: {distribution: uniform, low: 0.4, high: 1.0}
     min_child_weight: {distribution: int, low: 1, high: 10}
     reg_lambda: {distribution: loguniform, low: 0.01, high: 10.0}
     gamma: {distribution: uniform, low: 0.0, high: 5.0}

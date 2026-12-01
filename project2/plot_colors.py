@@ -3,6 +3,7 @@
 # No diabetes, Prediabetes, Diabetes, in dataset class order.
 CLASS_COLORS = ("#26834A", "#2878B5", "#D47A13")
 PREDICTION_OUTCOME_COLORS = {"Correct": "#747474", "Incorrect": "#BD354C"}
+ATTRIBUTION_DIRECTION_COLORS = {"positive": "#F52222", "negative": "#2878B5"}
 
 MODEL_COLORS = {"neuralnetwork": "#2878B5", "xgboost": "#D47A13"}
 

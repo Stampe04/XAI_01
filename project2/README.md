@@ -41,6 +41,7 @@ Open the notebooks with the `XAI_01` Python environment and run their cells from
 | Notebook | What to follow | Default inputs |
 | --- | --- | --- |
 | [Class imbalance](evaluation/class_imbalance.ipynb) | Training weights, holdout metrics, six-panel confusion matrices, and the full-weighting model pair | Latest complete experiment. Set `RUN_TRAINING = True` to fit a new batch. |
+| [Feature selection](evaluation/feature_selection.ipynb) | Training-only feature ranking, matched neural-network and XGBoost refits, and paired holdout comparisons for validation-selected subsets | Local BRFSS data and mild class weighting |
 | [Subgroup error analysis](evaluation/error_analysis.ipynb) | Holdout alignment, subgroup masks, and false-negative and false-positive rates | Saved full-weighting predictions for both models |
 | [SHAP and LIME](evaluation/shap_lime.ipynb) | Local fidelity, global and local explanations, feature deletion, and survey-edit sensitivity | Saved mild-weighting attributions. Set `RUN_ATTRIBUTIONS = True` to compute them. |
 | [Latent space](latent_space/visualizations.ipynb) | Stratified sampling, hidden activations, PCA coefficients, t-SNE, and UMAP | Saved full-weighting neural network |
